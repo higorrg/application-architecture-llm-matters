@@ -19,7 +19,7 @@ Dentro de cada projeto (Java 25, Quarkus 4.0.2, wrapper Maven incluso):
 ```bash
 ./mvnw test                                   # todos os testes
 ./mvnw test -Dtest=BibliotecaResourceTest#membroNaoPodeTerMaisDeTresEmprestimosAtivos
-./mvnw test -Dtest='domain.*'                 # só testes unitários de domínio (só no projeto A)
+./mvnw test -Dtest='EmprestimoTest,LivroTest'  # testes unitários de domínio (só no projeto A)
 ./mvnw quarkus:dev                            # API em http://localhost:8080
 ```
 
