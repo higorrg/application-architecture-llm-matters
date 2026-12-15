@@ -2,40 +2,41 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Estado do repositório
+## Estrutura
 
-Em 2026-12-15 o repositório está vazio: não há código, build, nem README. Nenhum comando de build/teste existe ainda. Quando o projeto Quarkus for criado, adicione aqui os comandos reais (Maven ou Gradle, como rodar testes únicos, como subir o app) em vez de presumi-los.
+Repositório do experimento do artigo "Arquitetura de Aplicação Ainda é Relevante em Desenvolvimento com IA?". Cada fase é uma branch:
 
-## Propósito
+- `fase-1`: os dois projetos implementados do zero (ver `docs/ESPECIFICACAO-FASE-1.md` na `main`).
+- `fase-2`: os mesmos projetos com a mudança de regras (ver `docs/MUDANCA-FASE-2.md`, só na `fase-2`).
+- `main`: artigo, métricas, especificação e o script de medição.
 
-Experimento para sustentar a tese e gerar um artigo para o LinkedIn com o título "Arquitetura de Aplicação Ainda é Relevante em Desenvolvimento com IA?".
+Dentro de cada fase há dois projetos Maven independentes: `projeto-a-hexagonal/` e `projeto-b-simples/`. Eles precisam ter o mesmo comportamento (mesma API, mesmas regras, mesmas mensagens de erro e mesmos códigos HTTP). Diferença de comportamento entre eles é bug do experimento.
 
-A pergunta central do artigo: codificar com LLM é mais econômico com ou sem boas práticas de design (Clean Code, SOLID, arquitetura hexagonal), considerando também o custo de correção? A hipótese a testar é que desenvolver sem boas práticas pode ser mais barato na implementação, mas mais caro na correção.
+## Comandos
 
-## Os dois projetos
+Dentro de cada projeto (Java 25, Quarkus 4.0.2, wrapper Maven incluso):
 
-Ambos são APIs REST simples em Java com Quarkus, com CRUD e regras de negócio. Precisam implementar o mesmo escopo funcional para que a comparação seja justa.
+```bash
+./mvnw test                                   # todos os testes
+./mvnw test -Dtest=BibliotecaResourceTest#membroNaoPodeTerMaisDeTresEmprestimosAtivos
+./mvnw test -Dtest='domain.*'                 # só testes unitários de domínio (só no projeto A)
+./mvnw quarkus:dev                            # API em http://localhost:8080
+```
 
-- **Projeto A (com boas práticas):** Clean Code, SOLID e arquitetura hexagonal (portas e adaptadores).
-- **Projeto B (sem boas práticas):** a forma mais simples possível, evitando deliberadamente boas práticas de design.
+Não há lint configurado.
 
-## Fases do experimento
+## Arquitetura
 
-1. **Fase 1:** implementação dos dois projetos do zero pela LLM.
-2. **Fase 2:** correção de lógica de regra de negócio nos dois projetos (a mesma correção aplicada a ambos).
+- **Projeto A (`adapter/`, `application/`, `domain/`):** o domínio (`Livro`, `Membro`, `Emprestimo`) não importa framework e contém as regras. `application/port/in` define os casos de uso, `application/port/out` os repositórios e o relógio, e `application/service` os implementa. Os adaptadores ficam em `adapter/in/rest` (DTOs e exception mappers) e `adapter/out/persistence` (entidades JPA separadas do domínio).
+- **Projeto B:** tudo em `BibliotecaResource.java`. As entidades Panache são o próprio modelo. As regras e a validação ficam inline nos endpoints.
+- Os dois usam H2 em memória com `quarkus.hibernate-orm.schema-management.strategy=drop-and-create`. No Quarkus 4 a propriedade antiga `database.generation` é ignorada silenciosamente.
 
-Em cada fase, o consumo de tokens precisa ser monitorado e registrado por tarefa, para que o artigo compare custo de implementação e custo de correção. O formato desse registro ainda não foi definido.
+## Pontos de atenção
 
-## Entregáveis
+- Os testes de API são idênticos nos dois projetos, exceto pela forma de inserir o empréstimo atrasado (entidade direta no B, porta de saída no A).
+- Valores monetários saem como `5.0` no JSON. Os testes comparam com `equalTo(5.0f)` ou com `getDouble`.
+- Um `POST` sem corpo não pode herdar `@Consumes` de classe, senão responde 415.
 
-- Código dos dois projetos nas duas fases, hospedado no GitHub para que leitores possam inspecionar e navegar pelas fases.
-- Artigo em português, pronto para publicar no LinkedIn, com a conclusão sobre custo com e sem boas práticas.
+## Métricas
 
-## Decisões pendentes (não decidir sozinho)
-
-- Organização no GitHub: uma branch por fase ou uma pasta por fase.
-- Domínio da API CRUD e as regras de negócio.
-- Versões de Java e Quarkus, e ferramenta de build.
-- Persistência (banco de dados e forma de executá-lo).
-- Formato e local do registro de tokens.
-- Local de saída do artigo.
+Os tokens são medidos a partir do transcript da sessão com `metricas/tokens_por_etapa.py`. Detalhes e limitações em `docs/METRICAS.md`.
