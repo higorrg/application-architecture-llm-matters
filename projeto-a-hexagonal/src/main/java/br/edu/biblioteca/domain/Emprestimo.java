@@ -11,8 +11,9 @@ public class Emprestimo {
     public static final int LIMITE_ATIVOS_POR_MEMBRO = 3;
     /** Prazo de devolução em dias */
     public static final int PRAZO_DIAS = 14;
-    /** Regra 5: multa por dia de atraso */
-    public static final BigDecimal MULTA_POR_DIA = new BigDecimal("1.00");
+    /** Regra 5: multa por dia de atraso, com teto por empréstimo */
+    public static final BigDecimal MULTA_POR_DIA = new BigDecimal("2.00");
+    public static final BigDecimal TETO_MULTA = new BigDecimal("20.00");
 
     private final Long id;
     private final Long livroId;
@@ -58,13 +59,18 @@ public class Emprestimo {
         return estaAtivo() && hoje.isAfter(dataPrevistaDevolucao);
     }
 
-    /** Regras 2 e 3 sobre os empréstimos ativos de um membro. */
-    public static void validarNovoEmprestimo(List<Emprestimo> ativosDoMembro, LocalDate hoje) {
+    /** Regras 2, 3 e 6 sobre o histórico de empréstimos de um membro. */
+    public static void validarNovoEmprestimo(List<Emprestimo> ativosDoMembro,
+                                             List<Emprestimo> comMultaPendenteDoMembro,
+                                             LocalDate hoje) {
         if (ativosDoMembro.size() >= LIMITE_ATIVOS_POR_MEMBRO) {
             throw ErroNegocio.conflito("membro atingiu o limite de 3 empréstimos ativos");
         }
         if (ativosDoMembro.stream().anyMatch(e -> e.estaAtrasadoEm(hoje))) {
             throw ErroNegocio.conflito("membro possui empréstimo em atraso");
+        }
+        if (!comMultaPendenteDoMembro.isEmpty()) {
+            throw ErroNegocio.conflito("membro possui multa pendente");
         }
     }
 
@@ -75,7 +81,7 @@ public class Emprestimo {
         }
         this.dataDevolucao = hoje;
         long diasAtraso = Math.max(0, ChronoUnit.DAYS.between(dataPrevistaDevolucao, hoje));
-        this.multa = MULTA_POR_DIA.multiply(BigDecimal.valueOf(diasAtraso));
+        this.multa = MULTA_POR_DIA.multiply(BigDecimal.valueOf(diasAtraso)).min(TETO_MULTA);
     }
 
     /** Regra 6: multa pendente é multa calculada e ainda não paga. */

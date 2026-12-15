@@ -46,7 +46,10 @@ public class EmprestimoService implements GerenciarEmprestimosUseCase {
 
         livro.reservarExemplar();
         LocalDate hoje = relogio.hoje();
-        Emprestimo.validarNovoEmprestimo(emprestimos.listarAtivosPorMembro(membro.getId()), hoje);
+        Emprestimo.validarNovoEmprestimo(
+                emprestimos.listarAtivosPorMembro(membro.getId()),
+                emprestimos.listarComMultaPendentePorMembro(membro.getId()),
+                hoje);
 
         livros.salvar(livro);
         return emprestimos.salvar(Emprestimo.abrir(livro.getId(), membro.getId(), hoje));
