@@ -2,9 +2,11 @@
 
 Esta especificação é idêntica para os dois projetos. Qualquer diferença de comportamento entre eles é um erro.
 
+Campo "obrigatório" significa não nulo e não vazio (após remover espaços).
+
 ## Stack
 
-- Java 21, Quarkus 4.0.2, Maven
+- Java 25, Quarkus 4.0.2, Maven (padrão gerado pelo Quarkus 4 com o JDK instalado)
 - REST com JSON (Jackson)
 - Persistência com Hibernate ORM / Panache
 - Banco H2 em memória
@@ -52,7 +54,7 @@ Esta especificação é idêntica para os dois projetos. Qualquer diferença de 
 | POST | `/livros` | Cria livro | 201 | 400 dados inválidos; 409 ISBN duplicado |
 | GET | `/livros` | Lista livros | 200 | — |
 | GET | `/livros/{id}` | Busca livro | 200 | 404 |
-| PUT | `/livros/{id}` | Atualiza livro | 200 | 400; 404; 409 regra 9 |
+| PUT | `/livros/{id}` | Atualiza livro | 200 | 400; 404; 409 ISBN duplicado ou regra 9 |
 | DELETE | `/livros/{id}` | Exclui livro | 204 | 404; 409 regra 8 |
 | POST | `/membros` | Cria membro | 201 | 400; 409 e-mail duplicado |
 | GET | `/membros` | Lista membros | 200 | — |
