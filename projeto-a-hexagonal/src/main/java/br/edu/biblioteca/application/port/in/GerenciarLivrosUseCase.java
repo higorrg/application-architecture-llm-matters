@@ -1,0 +1,12 @@
+package br.edu.biblioteca.application.port.in;
+
+import br.edu.biblioteca.domain.Livro;
+import java.util.List;
+
+public interface GerenciarLivrosUseCase {
+    Livro criar(DadosLivro dados);
+    List<Livro> listar();
+    Livro buscar(Long id);
+    Livro atualizar(Long id, DadosLivro dados);
+    void excluir(Long id);
+}
