@@ -173,6 +173,10 @@ public class BibliotecaResource {
         if (atrasados > 0) {
             throw erro(409, "membro possui empréstimo em atraso");
         }
+        long multasPendentes = Emprestimo.count("membroId = ?1 and multa > 0 and multaPaga = false", membro.id);
+        if (multasPendentes > 0) {
+            throw erro(409, "membro possui multa pendente");
+        }
 
         Emprestimo emprestimo = new Emprestimo();
         emprestimo.livroId = livro.id;
@@ -205,7 +209,9 @@ public class BibliotecaResource {
         emprestimo.dataDevolucao = hoje;
 
         long diasAtraso = Math.max(0, ChronoUnit.DAYS.between(emprestimo.dataPrevistaDevolucao, hoje));
-        emprestimo.multa = BigDecimal.valueOf(diasAtraso).multiply(new BigDecimal("1.00"));
+        emprestimo.multa = BigDecimal.valueOf(diasAtraso)
+                .multiply(new BigDecimal("2.00"))
+                .min(new BigDecimal("20.00"));
 
         Livro livro = livroOuErro(emprestimo.livroId);
         livro.exemplaresDisponiveis = livro.exemplaresDisponiveis + 1;

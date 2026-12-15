@@ -91,29 +91,58 @@ class BibliotecaResourceTest {
     void membroComEmprestimoAtrasadoNaoPodeEmprestarEMultaECalculada() {
         Long livro = criarLivro(3);
         Long membro = criarMembro();
-        Long atrasado = QuarkusTransaction.requiringNew().call(() -> {
-            Emprestimo e = new Emprestimo();
-            e.livroId = livro;
-            e.membroId = membro;
-            e.dataEmprestimo = LocalDate.now().minusDays(19);
-            e.dataPrevistaDevolucao = LocalDate.now().minusDays(5);
-            e.multaPaga = false;
-            e.persist();
-            return e.id;
-        });
+        Long atrasado = criarEmprestimoAtrasado(livro, membro, 5);
 
         org.junit.jupiter.api.Assertions.assertEquals(409, emprestar(livro, membro));
 
         given().when().post("/emprestimos/" + atrasado + "/devolucao")
-                .then().statusCode(200).body("multa", equalTo(5.0f));
+                .then().statusCode(200).body("multa", equalTo(10.0f));
 
         given().when().post("/membros/" + membro + "/pagamento-multas")
-                .then().statusCode(200).body("totalPago", equalTo(5.0f));
+                .then().statusCode(200).body("totalPago", equalTo(10.0f));
 
         double segundoPagamento = given().when().post("/membros/" + membro + "/pagamento-multas")
                 .then().statusCode(200)
                 .extract().jsonPath().getDouble("totalPago");
         org.junit.jupiter.api.Assertions.assertEquals(0.0, segundoPagamento);
+    }
+
+    private Long criarEmprestimoAtrasado(Long livro, Long membro, long diasAtraso) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            Emprestimo e = new Emprestimo();
+            e.livroId = livro;
+            e.membroId = membro;
+            e.dataEmprestimo = LocalDate.now().minusDays(14 + diasAtraso);
+            e.dataPrevistaDevolucao = LocalDate.now().minusDays(diasAtraso);
+            e.multaPaga = false;
+            e.persist();
+            return e.id;
+        });
+    }
+
+    @Test
+    void multaTemTetoDeVinteReais() {
+        Long livro = criarLivro(1);
+        Long membro = criarMembro();
+        Long atrasado = criarEmprestimoAtrasado(livro, membro, 30);
+        given().when().post("/emprestimos/" + atrasado + "/devolucao")
+                .then().statusCode(200).body("multa", equalTo(20.0f));
+    }
+
+    @Test
+    void membroComMultaPendenteNaoPodeEmprestarAteQuitarMulta() {
+        Long livro = criarLivro(2);
+        Long membro = criarMembro();
+        Long atrasado = criarEmprestimoAtrasado(livro, membro, 3);
+        given().when().post("/emprestimos/" + atrasado + "/devolucao")
+                .then().statusCode(200).body("multa", equalTo(6.0f));
+
+        org.junit.jupiter.api.Assertions.assertEquals(409, emprestar(livro, membro));
+
+        given().when().post("/membros/" + membro + "/pagamento-multas")
+                .then().statusCode(200).body("totalPago", equalTo(6.0f));
+
+        org.junit.jupiter.api.Assertions.assertEquals(201, emprestar(livro, membro));
     }
 
     @Test
