@@ -1,54 +1,64 @@
-# Métricas do experimento
+# Métricas da rodada com subagentes
 
-Este documento registra o consumo de tokens e o tamanho do código em cada etapa do experimento. Ele é a base da conclusão do [artigo](ARTIGO.md).
+Três execuções independentes. Em cada uma, um subagente implementou o projeto A (hexagonal) e outro o projeto B (simples), e depois o mesmo subagente aplicou a mudança de regras da fase 2. Ver [PROTOCOLO.md](PROTOCOLO.md) para o desenho completo.
 
-## Como os tokens foram medidos
+## Custo relativo por fase
 
-Os números vêm do registro de uso que o Claude Code grava para cada chamada à API (`usage`: input, escrita e leitura de cache, saída). O script [`metricas/tokens_por_etapa.py`](../metricas/tokens_por_etapa.py) soma esses valores por etapa, usando as janelas de tempo registradas durante a execução.
+O custo relativo pondera cada tipo de token pelo preço da API: input 1x, escrita de cache de 1 h 2x, leitura de cache 0,1x, saída 5x. Os valores estão em "tokens de input equivalentes".
 
-Duas grandezas são reportadas:
+| Execução | Projeto | Fase 1 (implementar) | Fase 2 (corrigir) | Total |
+|---|---|---:|---:|---:|
+| 1 | A (hexagonal) | 917.764 | 146.175 | 1.063.939 |
+| 1 | B (simples) | 455.665 | 57.848 | 513.513 |
+| 2 | A (hexagonal) | 921.944 | 130.641 | 1.052.585 |
+| 2 | B (simples) | 448.002 | 143.042 | 591.044 |
+| 3 | A (hexagonal) | 863.729 | 144.078 | 1.007.807 |
+| 3 | B (simples) | 387.307 | 80.956 | 468.263 |
 
-- **Novos** = input + escrita de cache + saída. É o que a LLM processou de conteúdo novo.
-- **Custo relativo** = input × 1 + escrita de cache × 2 + leitura de cache × 0,1 + saída × 5. Os pesos vêm da [tabela de preços da API](https://platform.claude.com/docs/en/about-claude/pricing): escrita de cache de 1 h custa 2x o input base, leitura 0,1x e saída 5x. Os pesos são proporcionais entre os modelos da família 5.5, então a comparação entre etapas se mantém. O custo relativo é expresso em "tokens de input equivalentes".
+**Médias:**
 
-A leitura de cache é a maior parcela bruta, porque cada chamada relê o contexto inteiro da sessão. Por isso o custo relativo é a medida mais justa.
+| | A (hexagonal) | B (simples) | Razão A/B |
+|---|---:|---:|---:|
+| Fase 1 | 901.146 | 430.325 | 2,09 |
+| Fase 2 | 140.298 | 93.949 | 1,49 |
+| Total | 1.041.444 | 524.273 | 1,99 |
 
-## Consumo por etapa
+Na fase 2, a razão por execução varia de 0,91 a 2,53. Uma execução do B gastou mais na correção do que o A correspondente. Por isso a média da fase 2 não é conclusiva.
 
-| Etapa | Chamadas à API | Novos | Leitura de cache | Custo relativo |
+## Tokens brutos (novos)
+
+"Novos" = input + escrita de cache + saída. Não inclui a leitura de cache, que é a parte mais barata e a que cresce com o contexto.
+
+| Execução | A fase 1 | B fase 1 | A fase 2 | B fase 2 |
 |---|---:|---:|---:|---:|
-| 0. Setup: CLAUDE.md, decisões, especificação | 6 | 36.431 | 238.715 | 121k |
-| 1. Fase 1, projeto B (simples) | 19 | 73.225 | 1.305.131 | 379k |
-| 2. Fase 1, projeto A (hexagonal) | 8 | 64.396 | 872.378 | 293k |
-| 3a. Fase 2, projeto B (regras) | 3 | 16.622 | 379.479 | 101k |
-| 3b. Fase 2, projeto A (regras) | 1 | 7.579 | 131.493 | 37k |
-| 4. Fechamento (commits, relatório) | 1 | 3.762 | 136.055 | 22k |
-| **Total** | **38** | **202.015** | **3.063.251** | **953k** |
-
-A etapa 3a inclui o commit de documentação da fase 2. A etapa 2 inclui o README e o commit de documentação da `main`.
-
-## Consumo por projeto
-
-| | Projeto B (simples) | Projeto A (hexagonal) |
-|---|---:|---:|
-| Fase 1 (custo relativo) | 379k | 293k |
-| Fase 2 (custo relativo) | 101k | 37k |
-| **Total dos dois projetos** | **480k** | **330k** |
+| 1 | 207.452 | 104.919 | 18.857 | 7.518 |
+| 2 | 217.041 | 108.498 | 21.165 | 22.866 |
+| 3 | 195.668 | 111.521 | 18.162 | 11.338 |
 
 ## Tamanho do código
 
-| | Projeto B (simples) | Projeto A (hexagonal) |
+| | A (hexagonal) | B (simples) |
 |---|---:|---:|
-| Código de produção, fase 1 (linhas Java) | 307 em 4 arquivos | 1.168 em 32 arquivos |
-| Código de teste, fase 1 (linhas) | 170 | 252 |
-| Testes, fase 1 | 10 (API) | 19 (10 API + 9 domínio) |
-| Testes, fase 2 | 12 (API) | 23 (12 API + 11 domínio) |
-| Mudança da fase 2 (`git diff`) | 2 arquivos, +46 / -11 | 4 arquivos, +67 / -14 |
+| Código de produção, fase 1 (linhas Java, média) | 1.358 | 369 |
+| Arquivos de produção, fase 1 (média) | 41 | 8 |
+| Código de teste, fase 1 (linhas, média) | 916 | 521 |
+| Testes passando, fim da fase 1 (execuções 1, 2, 3) | 64, 85, 77 | 35, 47, 47 |
+| Testes passando, fim da fase 2 (execuções 1, 2, 3) | 65, 89, 78 | 37, 52, 49 |
 
-## Limitações
+Os números de testes da fase 1 vêm do relatório de cada subagente. Os da fase 2 foram conferidos com a execução independente.
 
-- **Uma execução por projeto.** Não há repetição, portanto não há intervalo de confiança.
-- **Ordem fixa.** O projeto B foi feito antes do A na mesma sessão. O A se beneficiou do contexto e da especificação já presentes, o que favorece o A no custo medido.
-- **Tentativas e erros contam.** Parte do custo do B vem de correções de configuração do framework (nome da propriedade de schema do Quarkus 4) e de asserções de teste. Esses erros não são de arquitetura, mas entram no custo.
-- **Mesma sessão, mesmo modelo.** Todas as chamadas usaram o mesmo modelo e o mesmo contexto acumulado. Uma sessão nova por projeto poderia mudar os números.
-- **Correção pequena.** A mudança da fase 2 tem duas regras. Mudanças maiores ou espalhadas podem favorecer mais a arquitetura com responsabilidades separadas.
+## Tamanho da mudança da fase 2 (`git diff` entre as fases)
+
+| Execução | Arquivos A | Linhas A | Arquivos B | Linhas B |
+|---|---:|---:|---:|---:|
+| 1 | 5 | 69 | 2 | 44 |
+| 2 | 7 | 108 | 4 | 95 |
+| 3 | 5 | 54 | 3 | 69 |
+
+## Verificação independente
+
+Os testes de todos os 12 projetos foram rodados de novo fora dos subagentes, com `./mvnw test -Dquarkus.http.test-port=0`. Todos passaram. As contagens batem com as relatadas pelos subagentes.
+
+## Piloto
+
+O piloto (uma execução, sem subagentes, na mesma sessão) está preservado na branch `piloto`. Ele mostrou o resultado oposto: o hexagonal saiu mais barato nas duas fases. A rodada com três execuções independentes não confirmou esse resultado. A diferença se deve, provavelmente, ao fato de o hexagonal ter sido feito depois do simples, no mesmo contexto, o que o favorecia.

@@ -1,61 +1,61 @@
 # Arquitetura de Aplicação Ainda é Relevante em Desenvolvimento com IA?
 
-Muita gente hoje acredita que, com uma LLM escrevendo o código, arquitetura deixou de importar. Se a IA gera a aplicação em minutos, para que separar camadas, criar portas e adaptadores?
+Eu fiz um experimento com uma execução e ele me deu um resultado. Depois refiz com três execuções independentes, cada projeto feito por um subagente isolado, e o resultado mudou.
 
-Eu quis medir isso. Pelo menos para um caso pequeno.
+A pergunta é simples: quando uma LLM escreve o código, vale a pena gastar tokens com arquitetura (Clean Code, SOLID, hexagonal), ou sai mais barato fazer direto, sem boas práticas?
 
 ## O experimento
 
-Construí a mesma API em Java com Quarkus 4: uma biblioteca com livros, membros e empréstimos, com CRUD e regras de negócio. Fiz duas versões, com a mesma especificação e os mesmos testes de comportamento:
+Uma API em Java com Quarkus 4: uma biblioteca com livros, membros e empréstimos, com CRUD e regras de negócio. Em cada execução, dois projetos com a mesma especificação e a mesma exigência de testes:
 
-- **Projeto A:** boas práticas. Clean Code, SOLID e arquitetura hexagonal, com domínio puro, casos de uso e adaptadores separados.
-- **Projeto B:** a forma mais simples possível. Entidades, regras e endpoints juntos em um único arquivo.
+- **Projeto A:** arquitetura hexagonal com boas práticas.
+- **Projeto B:** a forma mais simples possível, sem boas práticas.
 
-Depois, simulei uma correção de regra de negócio que chega após a entrega: multa com teto e bloqueio de empréstimo para quem tem multa pendente. A mesma correção foi aplicada aos dois projetos.
+Cada projeto foi feito por um subagente com contexto novo. Depois da entrega, a mesma conversa recebeu uma mudança de regra: multa com teto e bloqueio de empréstimo para quem tem multa pendente. A pergunta era: quanto custa corrigir cada um?
 
-A pergunta era: codificar com LLM é mais barato sem boas práticas, e a correção compensa a economia?
+Medi os tokens do registro de uso de cada subagente. O custo relativo pondera leitura e escrita de cache pelos preços da API, porque a leitura de cache domina o total bruto.
 
-## Como medi
+## Resultados (três execuções)
 
-Medi os tokens a partir do registro de uso do próprio Claude Code, etapa por etapa. Usei o custo relativo, que pondera leitura e escrita de cache pelos preços da API. Sem essa ponderação, a leitura de cache domina o total.
+| | Projeto A (hexagonal) | Projeto B (simples) | Razão A/B |
+|---|---:|---:|---:|
+| Fase 1: implementar | 901k | 430k | 2,1x |
+| Fase 2: corrigir | 140k | 94k | 1,5x |
+| **Total** | **1.041k** | **524k** | **2,0x** |
 
-## O que os números mostram
+Os números são custo relativo, em tokens de input equivalentes.
 
-| | Projeto B (simples) | Projeto A (hexagonal) |
-|---|---:|---:|
-| Fase 1: implementar | 379k | 293k |
-| Fase 2: corrigir | 101k | 37k |
-| **Total** | **480k** | **330k** |
+Dois pontos importantes:
 
-*Custo relativo em "tokens de input equivalentes".*
+1. **A implementação do simples foi mais barata nas três execuções.** O projeto A tem quase quatro vezes mais código de produção (cerca de 1.360 linhas, contra 370).
 
-Dois resultados me surpreenderam:
+2. **A correção também saiu mais barata no simples, em média, mas com variação grande.** Em uma das execuções, a correção do simples custou mais que a do hexagonal (143k contra 131k). Nas outras duas, o simples foi bem mais barato. Com três execuções não dá para afirmar nada sobre a correção.
 
-1. **O projeto com boas práticas saiu mais barato também na implementação.** Ele tem quase quatro vezes mais código de produção (1.168 linhas contra 307). Mas o projeto simples consumiu mais tokens, porque precisou de mais iterações. Errei a propriedade de schema do Quarkus 4, a configuração de `@Consumes` e algumas asserções de teste. São erros de framework, não de arquitetura, mas entraram na conta.
+## A resposta
 
-2. **Na correção, a diferença foi de 101k para 37k.** Só que a mudança de código foi parecida: 57 linhas no simples e 81 no hexagonal, espalhadas em mais arquivos. A diferença veio do número de iterações, não do tamanho da mudança.
+A hipótese era que o código sem boas práticas sai mais barato de começar e mais caro de corrigir.
 
-## A resposta, com cautela
+Nesta rodada, o primeiro lado se confirmou: o simples foi cerca de metade do custo na implementação. O segundo não se confirmou: na média, o simples também foi mais barato na correção. Não encontrei evidência de que a falta de arquitetura encareça a mudança de regra, pelo menos para uma API pequena e uma mudança de duas regras.
 
-Neste experimento, **não**. A hipótese de que o código sem boas práticas sai mais barato na implementação e mais caro na correção não se confirmou. O projeto simples custou mais nas duas fases.
+## Um aviso sobre o piloto
 
-Mas tenho que ser honesto sobre o que esses números significam:
+Antes da rodada com subagentes, fiz uma execução só, sem isolamento. O hexagonal foi feito depois do simples, no mesmo contexto, e saiu mais barato nas duas fases. Esse resultado é o oposto do que as três execuções isoladas mostraram. A diferença provavelmente vem da ordem e do contexto compartilhado, não da arquitetura. Uma execução não serve para conclusão, e o piloto está preservado para quem quiser comparar.
 
-- **É uma execução por projeto.** Não há repetição, então não há margem de erro.
-- **A ordem importa.** Fiz o simples primeiro. O hexagonal se beneficiou do contexto e da especificação já presentes na sessão.
-- **Os erros do simples foram acidentais.** Se eu tivesse acertado a configuração na primeira tentativa, a diferença de custo na fase 1 seria outra.
-- **A correção foi pequena.** Duas regras. Uma mudança maior, espalhada por muitas partes do sistema, pode favorecer ainda mais a separação de responsabilidades.
+## Limitações
 
-O que eu concluo é mais modesto: para uma API pequena, com uma LLM capaz e um contexto bem preparado, a arquitetura não ficou mais cara de gerar. Ela também não ficou mais cara de corrigir. A economia de começar sem boas práticas não apareceu aqui.
+- **Três execuções por projeto.** É pouco para estimar a variação com precisão.
+- **Verificação só pelos testes escritos pelos próprios subagentes.** Não auditei cada regra contra a especificação, nem medi defeitos que sobraram.
+- **Uma mudança pequena.** Duas regras. Uma mudança maior ou mais espalhada pode favorecer mais a separação de responsabilidades.
+- **Um modelo, uma API, um domínio.** O resultado vale para este caso.
 
 ## Para inspecionar
 
-Todo o código, a especificação, a mudança da fase 2 e o script de medição estão no GitHub:
+Especificação, protocolo, código das três execuções nas duas fases e o script de medição estão no GitHub:
 
 https://github.com/higorrg/application-architecture-llm-matters
 
-Cada fase é uma branch (`fase-1` e `fase-2`), com as duas implementações lado a lado. Os números completos estão em `docs/METRICAS.md`.
+As métricas completas estão em `docs/METRICAS.md` e o protocolo, com os prompts usados, em `docs/PROTOCOLO.md`.
 
-Se você já usa LLM para gerar código de produção, vale a pergunta: quanto do seu custo está na geração e quanto está na correção?
+Se você usa LLM para gerar código de produção, vale medir antes de decidir: o custo de começar e o custo de mudar podem pesar em direções diferentes.
 
 #IA #Arquitetura #Quarkus #Java #DesenvolvimentoDeSoftware

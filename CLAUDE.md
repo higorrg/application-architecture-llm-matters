@@ -4,39 +4,31 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Estrutura
 
-Repositório do experimento do artigo "Arquitetura de Aplicação Ainda é Relevante em Desenvolvimento com IA?". Cada fase é uma branch:
+Repositório do experimento do artigo "Arquitetura de Aplicação Ainda é Relevante em Desenvolvimento com IA?".
 
-- `fase-1`: os dois projetos implementados do zero (ver `docs/ESPECIFICACAO-FASE-1.md` na `main`).
-- `fase-2`: os mesmos projetos com a mudança de regras (ver `docs/MUDANCA-FASE-2.md`, só na `fase-2`).
-- `main`: artigo, métricas, especificação e o script de medição.
+- `main`: documentação (artigo, métricas, protocolo, especificação, mudança da fase 2) e `metricas/tokens_por_agente.py`.
+- `fase-1` e `fase-2`: código das três execuções em `execucoes/execucao-N/{projeto-a-hexagonal,projeto-b-simples}/`. A `fase-2` é a `fase-1` com a mudança de regras aplicada.
+- `piloto`: execução anterior, sem subagentes isolados. Não usar como base de resultados.
 
-Dentro de cada fase há dois projetos Maven independentes: `projeto-a-hexagonal/` e `projeto-b-simples/`. Eles precisam ter o mesmo comportamento (mesma API, mesmas regras, mesmas mensagens de erro e mesmos códigos HTTP). Diferença de comportamento entre eles é bug do experimento.
+Cada projeto A e B deve ter o mesmo comportamento (API, regras, códigos HTTP). A diferença deve ser só o estilo de arquitetura.
 
 ## Comandos
 
 Dentro de cada projeto (Java 25, Quarkus 4.0.2, wrapper Maven incluso):
 
 ```bash
-./mvnw test                                   # todos os testes
-./mvnw test -Dtest=BibliotecaResourceTest#membroNaoPodeTerMaisDeTresEmprestimosAtivos
-./mvnw test -Dtest='EmprestimoTest,LivroTest'  # testes unitários de domínio (só no projeto A)
-./mvnw quarkus:dev                            # API em http://localhost:8080
+./mvnw test -Dquarkus.http.test-port=0
+./mvnw test -Dquarkus.http.test-port=0 -Dtest=NomeDaClasseTest#metodo
+./mvnw quarkus:dev
 ```
 
-Não há lint configurado.
-
-## Arquitetura
-
-- **Projeto A (`adapter/`, `application/`, `domain/`):** o domínio (`Livro`, `Membro`, `Emprestimo`) não importa framework e contém as regras. `application/port/in` define os casos de uso, `application/port/out` os repositórios e o relógio, e `application/service` os implementa. Os adaptadores ficam em `adapter/in/rest` (DTOs e exception mappers) e `adapter/out/persistence` (entidades JPA separadas do domínio).
-- **Projeto B:** tudo em `BibliotecaResource.java`. As entidades Panache são o próprio modelo. As regras e a validação ficam inline nos endpoints.
-- Os dois usam H2 em memória com `quarkus.hibernate-orm.schema-management.strategy=drop-and-create`. No Quarkus 4 a propriedade antiga `database.generation` é ignorada silenciosamente.
+Use `-Dquarkus.http.test-port=0` ao rodar execuções em paralelo. Não há lint configurado.
 
 ## Pontos de atenção
 
-- Os testes de API são idênticos nos dois projetos, exceto pela forma de inserir o empréstimo atrasado (entidade direta no B, porta de saída no A).
-- Valores monetários saem como `5.0` no JSON. Os testes comparam com `equalTo(5.0f)` ou com `getDouble`.
-- Um `POST` sem corpo não pode herdar `@Consumes` de classe, senão responde 415.
+- No Quarkus 4 a chave de schema é `quarkus.hibernate-orm.schema-management.strategy`. A antiga `database.generation` é ignorada.
+- Não altere o código das execuções: é o registro do experimento. Mudanças vão em novas execuções.
 
 ## Métricas
 
-Os tokens são medidos a partir do transcript da sessão com `metricas/tokens_por_etapa.py`. Detalhes e limitações em `docs/METRICAS.md`.
+Os tokens são somados por subagente com `metricas/tokens_por_agente.py`. Protocolo e limitações em `docs/PROTOCOLO.md` e `docs/METRICAS.md`.
