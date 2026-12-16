@@ -48,6 +48,10 @@ public class EmprestimoResource {
                 dados.membroId, hoje) > 0) {
             throw new RegraException(409, "membro possui empréstimo atrasado");
         }
+        // regra 6: multa pendente impede novo empréstimo
+        if (Emprestimo.count("membroId = ?1 and multa > 0 and multaPaga = false", dados.membroId) > 0) {
+            throw new RegraException(409, "membro possui multa pendente");
+        }
 
         Emprestimo e = new Emprestimo();
         e.livroId = dados.livroId;
@@ -69,9 +73,10 @@ public class EmprestimoResource {
 
         LocalDate hoje = LocalDate.now();
         e.dataDevolucao = hoje;
-        // regra 5: R$ 1,00 por dia de atraso, sem teto
+        // regra 5: R$ 2,00 por dia de atraso, teto de R$ 20,00 por empréstimo
         long diasAtraso = Math.max(0, ChronoUnit.DAYS.between(e.dataPrevistaDevolucao, hoje));
-        e.multa = new BigDecimal("1.00").multiply(BigDecimal.valueOf(diasAtraso));
+        BigDecimal multa = new BigDecimal("2.00").multiply(BigDecimal.valueOf(diasAtraso));
+        e.multa = multa.min(new BigDecimal("20.00"));
         // regra 4: devolve exemplar
         Livro livro = Livro.findById(e.livroId);
         livro.exemplaresDisponiveis++;

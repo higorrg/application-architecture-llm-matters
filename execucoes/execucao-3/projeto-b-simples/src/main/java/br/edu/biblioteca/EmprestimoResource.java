@@ -40,18 +40,22 @@ public class EmprestimoResource {
         Membro membro = MembroResource.encontrar(dto.membroId());
         LocalDate hoje = LocalDate.now();
 
-        // Regra 3: membro com emprestimo ativo atrasado
-        if (Emprestimo.count("membroId = ?1 and dataDevolucao is null and dataPrevistaDevolucao < ?2",
-                membro.id, hoje) > 0) {
-            throw new Erro(409, "membro possui emprestimo em atraso");
+        // Regra 1: exemplar disponivel
+        if (livro.exemplaresDisponiveis < 1) {
+            throw new Erro(409, "nao ha exemplares disponiveis");
         }
         // Regra 2: maximo de 3 emprestimos ativos
         if (Emprestimo.count("membroId = ?1 and dataDevolucao is null", membro.id) >= 3) {
             throw new Erro(409, "membro atingiu o limite de 3 emprestimos ativos");
         }
-        // Regra 1: exemplar disponivel
-        if (livro.exemplaresDisponiveis < 1) {
-            throw new Erro(409, "nao ha exemplares disponiveis");
+        // Regra 3: membro com emprestimo ativo atrasado
+        if (Emprestimo.count("membroId = ?1 and dataDevolucao is null and dataPrevistaDevolucao < ?2",
+                membro.id, hoje) > 0) {
+            throw new Erro(409, "membro possui emprestimo em atraso");
+        }
+        // Regra 6: membro com multa pendente nao pode emprestar
+        if (Emprestimo.count("membroId = ?1 and multa > 0 and multaPaga = false", membro.id) > 0) {
+            throw new Erro(409, "membro possui multa pendente");
         }
 
         livro.exemplaresDisponiveis -= 1;
@@ -79,8 +83,8 @@ public class EmprestimoResource {
         }
         LocalDate hoje = LocalDate.now();
         long atraso = Math.max(0, ChronoUnit.DAYS.between(e.dataPrevistaDevolucao, hoje));
-        // Regra 5: R$ 1,00 por dia de atraso
-        e.multa = BigDecimal.valueOf(atraso).setScale(2);
+        // Regra 5: R$ 2,00 por dia de atraso, com teto de R$ 20,00
+        e.multa = BigDecimal.valueOf(Math.min(atraso * 2, 20)).setScale(2);
         e.dataDevolucao = hoje;
         // Regra 4: exemplar volta ao acervo
         Livro livro = Livro.findById(e.livroId);

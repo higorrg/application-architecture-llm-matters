@@ -47,22 +47,22 @@ class EmprestimoTest {
     }
 
     @Test
-    void regra5_multaEhUmRealPorDiaDeAtraso() {
+    void regra5_multaEhDoisReaisPorDiaDeAtraso() {
         Emprestimo emprestimo = Emprestimo.abrir(1L, 1L, HOJE);
 
         emprestimo.devolver(emprestimo.getDataPrevistaDevolucao().plusDays(3));
 
-        assertEquals(0, new BigDecimal("3.00").compareTo(emprestimo.getMulta()));
+        assertEquals(0, new BigDecimal("6.00").compareTo(emprestimo.getMulta()));
         assertTrue(emprestimo.temMultaPendente());
     }
 
     @Test
-    void regra5_multaNaoTemTeto() {
+    void regra5_multaTemTetoDeVinteReais() {
         Emprestimo emprestimo = Emprestimo.abrir(1L, 1L, HOJE);
 
         emprestimo.devolver(emprestimo.getDataPrevistaDevolucao().plusDays(365));
 
-        assertEquals(0, new BigDecimal("365.00").compareTo(emprestimo.getMulta()));
+        assertEquals(0, new BigDecimal("20.00").compareTo(emprestimo.getMulta()));
     }
 
     @Test
@@ -71,7 +71,7 @@ class EmprestimoTest {
         emprestimo.devolver(emprestimo.getDataPrevistaDevolucao().plusDays(2));
 
         assertTrue(emprestimo.temMultaPendente());
-        assertEquals(0, new BigDecimal("2.00").compareTo(emprestimo.getMulta()));
+        assertEquals(0, new BigDecimal("4.00").compareTo(emprestimo.getMulta()));
     }
 
     @Test
@@ -81,7 +81,7 @@ class EmprestimoTest {
 
         BigDecimal pago = emprestimo.pagarMulta();
 
-        assertEquals(0, new BigDecimal("4.00").compareTo(pago));
+        assertEquals(0, new BigDecimal("8.00").compareTo(pago));
         assertTrue(emprestimo.isMultaPaga());
         assertFalse(emprestimo.temMultaPendente());
         assertEquals(0, BigDecimal.ZERO.compareTo(emprestimo.pagarMulta()));

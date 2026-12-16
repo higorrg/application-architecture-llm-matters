@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -15,30 +16,41 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class MultaResourceTest extends TesteDeIntegracao {
 
     @Test
-    void regra6MembroComMultaPendenteAindaPodeEmprestar() {
+    void regra6MembroComMultaPendenteNaoPodeEmprestar() {
         Long membroId = criarMembro("r6m@teste.com");
         Long emprestimoId = emprestar(criarLivro("978-M6A", 1), membroId);
         relogio.definir(LocalDate.now().plusDays(20));
         devolverResposta(emprestimoId).then().statusCode(200);
 
-        emprestarResposta(criarLivro("978-M6B", 1), membroId).then().statusCode(201);
+        emprestarResposta(criarLivro("978-M6B", 1), membroId)
+                .then().statusCode(409).body("mensagem", containsString("membro possui multa pendente"));
+    }
+
+    @Test
+    void regra6MembroPodeEmprestarNovamenteAposPagarMulta() {
+        Long membroId = criarMembro("r6p@teste.com");
+        Long emprestimoId = emprestar(criarLivro("978-M6C", 1), membroId);
+        relogio.definir(LocalDate.now().plusDays(20));
+        devolverResposta(emprestimoId).then().statusCode(200);
+        pagarMultasResposta(membroId).then().statusCode(200);
+
+        emprestarResposta(criarLivro("978-M6D", 1), membroId).then().statusCode(201);
     }
 
     @Test
     void regra7PagamentoQuitaTodasAsMultasPendentesDeUmaVez() {
         Long membroId = criarMembro("r7@teste.com");
-        // Dia 0: empréstimo, prazo dia 14. Devolução no dia 16: multa de R$ 2,00.
+        // Dois empréstimos no dia 0 (prazo dia 14). Devoluções em dias 16 e 17.
+        // Multas: 2 dias x R$ 2,00 = R$ 4,00 e 3 dias x R$ 2,00 = R$ 6,00.
         Long primeiro = emprestar(criarLivro("978-M7A", 1), membroId);
+        Long segundo = emprestar(criarLivro("978-M7B", 1), membroId);
         relogio.definir(LocalDate.now().plusDays(16));
         devolverResposta(primeiro).then().statusCode(200);
-
-        // Dia 16: novo empréstimo, prazo dia 30. Devolução no dia 34: multa de R$ 4,00.
-        Long segundo = emprestar(criarLivro("978-M7B", 1), membroId);
-        relogio.definir(LocalDate.now().plusDays(34));
+        relogio.definir(LocalDate.now().plusDays(17));
         devolverResposta(segundo).then().statusCode(200);
 
         Response pagamento = pagarMultasResposta(membroId).then().statusCode(200).extract().response();
-        assertEquals(0, valorTotalPago(pagamento).compareTo(new BigDecimal("6.00")));
+        assertEquals(0, valorTotalPago(pagamento).compareTo(new BigDecimal("10.00")));
     }
 
     @Test
@@ -63,19 +75,19 @@ class MultaResourceTest extends TesteDeIntegracao {
     @Test
     void novaMultaAposPagamentoFicaPendenteAteOProximoPagamento() {
         Long membroId = criarMembro("r7d@teste.com");
-        // Dia 0: empréstimo. Dia 15: devolução com multa de R$ 1,00, depois paga.
+        // Dia 0: empréstimo. Dia 15: devolução com 1 dia de atraso (R$ 2,00), paga.
         Long primeiro = emprestar(criarLivro("978-M7D", 1), membroId);
         relogio.definir(LocalDate.now().plusDays(15));
         devolverResposta(primeiro).then().statusCode(200);
         pagarMultasResposta(membroId).then().statusCode(200);
 
-        // Dia 15: empréstimo com prazo dia 29. Devolução no dia 31: multa de R$ 2,00.
+        // Dia 15: prazo dia 29. Devolução no dia 31: 2 dias de atraso (R$ 4,00).
         Long segundo = emprestar(criarLivro("978-M7E", 1), membroId);
         relogio.definir(LocalDate.now().plusDays(31));
         devolverResposta(segundo).then().statusCode(200);
 
         Response pagamento = pagarMultasResposta(membroId).then().statusCode(200).extract().response();
-        assertEquals(0, valorTotalPago(pagamento).compareTo(new BigDecimal("2.00")));
+        assertEquals(0, valorTotalPago(pagamento).compareTo(new BigDecimal("4.00")));
     }
 
     @Test

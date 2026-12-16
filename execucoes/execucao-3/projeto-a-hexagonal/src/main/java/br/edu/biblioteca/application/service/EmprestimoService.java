@@ -45,6 +45,7 @@ public class EmprestimoService implements GerenciarEmprestimosUseCase {
         List<Emprestimo> doMembro = emprestimos.listarPorMembro(membro.getId());
         garantirLimiteDeEmprestimos(doMembro);              // regra 2
         garantirSemAtrasos(doMembro, hoje);                 // regra 3
+        garantirSemMultaPendente(doMembro);                 // regra 6
 
         livros.salvar(livro);
         return emprestimos.salvar(Emprestimo.abrir(livro.getId(), membro.getId(), hoje));
@@ -76,6 +77,13 @@ public class EmprestimoService implements GerenciarEmprestimosUseCase {
         if (ativos >= Emprestimo.LIMITE_ATIVOS_POR_MEMBRO) {
             throw new ConflitoException("O membro já possui " + Emprestimo.LIMITE_ATIVOS_POR_MEMBRO
                     + " empréstimos ativos");
+        }
+    }
+
+    private void garantirSemMultaPendente(List<Emprestimo> doMembro) {
+        boolean temMultaPendente = doMembro.stream().anyMatch(Emprestimo::temMultaPendente);
+        if (temMultaPendente) {
+            throw new ConflitoException("membro possui multa pendente");
         }
     }
 

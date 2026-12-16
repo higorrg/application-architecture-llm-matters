@@ -110,35 +110,48 @@ class RegrasDeNegocioTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void regra5_devolucaoAtrasadaCobraUmRealPorDia() {
+    void regra5_devolucaoAtrasadaCobraDoisReaisPorDia() {
         Long emprestimoId = criarEmprestimo(criarLivro("502", 1), criarMembro("a@x.com"));
         RelogioDeTeste.definirHoje(LocalDate.now().plusDays(14 + 3));
 
         double multa = devolver(emprestimoId).then().statusCode(200)
                 .extract().jsonPath().getDouble("multa");
 
-        assertEquals(3.0, multa, 0.001);
+        assertEquals(6.0, multa, 0.001);
     }
 
     @Test
-    void regra5_multaNaoTemTeto() {
+    void regra5_multaRespeitaTetoDeVinteReais() {
         Long emprestimoId = criarEmprestimo(criarLivro("503", 1), criarMembro("a@x.com"));
         RelogioDeTeste.definirHoje(LocalDate.now().plusDays(14 + 200));
 
         double multa = devolver(emprestimoId).then().statusCode(200)
                 .extract().jsonPath().getDouble("multa");
 
-        assertEquals(200.0, multa, 0.001);
+        assertEquals(20.0, multa, 0.001);
     }
 
     @Test
-    void regra6_membroComMultaPendenteAindaPodeEmprestar() {
+    void regra6_membroComMultaPendenteNaoPodeEmprestar() {
         Long membroId = criarMembro("a@x.com");
         Long emprestimoId = criarEmprestimo(criarLivro("601", 1), membroId);
         RelogioDeTeste.definirHoje(LocalDate.now().plusDays(14 + 2));
         devolver(emprestimoId).then().statusCode(200).body("multaPaga", equalTo(false));
 
-        emprestar(criarLivro("602", 1), membroId).then().statusCode(201);
+        emprestar(criarLivro("602", 1), membroId).then()
+                .statusCode(409)
+                .body("mensagem", equalTo("membro possui multa pendente"));
+    }
+
+    @Test
+    void regra6_pagarMultaLiberaNovoEmprestimo() {
+        Long membroId = criarMembro("a@x.com");
+        Long emprestimoId = criarEmprestimo(criarLivro("603", 1), membroId);
+        RelogioDeTeste.definirHoje(LocalDate.now().plusDays(14 + 2));
+        devolver(emprestimoId).then().statusCode(200);
+        pagarMultas(membroId).then().statusCode(200);
+
+        emprestar(criarLivro("604", 1), membroId).then().statusCode(201);
     }
 
     @Test
@@ -153,7 +166,7 @@ class RegrasDeNegocioTest extends AbstractIntegrationTest {
         double total = pagarMultas(membroId).then().statusCode(200)
                 .extract().jsonPath().getDouble("totalPago");
 
-        assertEquals(6.0, total, 0.001);
+        assertEquals(12.0, total, 0.001);
         List<Boolean> pagas = given().when().get("/emprestimos").then().statusCode(200)
                 .extract().jsonPath().getList("multaPaga", Boolean.class);
         assertEquals(List.of(true, true), pagas);

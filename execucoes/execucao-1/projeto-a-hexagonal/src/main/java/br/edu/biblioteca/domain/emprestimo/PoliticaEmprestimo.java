@@ -6,8 +6,10 @@ import java.time.LocalDate;
 import java.util.Collection;
 
 /**
- * Regras de elegibilidade do membro para novo empréstimo (regras 2 e 3).
- * Multa pendente não bloqueia empréstimo nesta fase (regra 6).
+ * Regras de elegibilidade do membro para novo empréstimo, na ordem:
+ * limite de empréstimos ativos (regra 2), empréstimo em atraso (regra 3)
+ * e multa pendente (regra 6).
+ * A disponibilidade do exemplar (regra 1) é verificada em Livro.emprestarExemplar().
  */
 public final class PoliticaEmprestimo {
 
@@ -18,14 +20,15 @@ public final class PoliticaEmprestimo {
 
     public static void verificarElegibilidade(Collection<Emprestimo> emprestimosDoMembro, LocalDate hoje) {
         long ativos = emprestimosDoMembro.stream().filter(Emprestimo::estaAtivo).count();
-        boolean possuiAtraso = emprestimosDoMembro.stream().anyMatch(e -> e.estaAtrasadoEm(hoje));
-
-        if (possuiAtraso) {
-            throw new ConflitoException("Membro possui empréstimo atrasado e não pode realizar novos empréstimos");
-        }
         if (ativos >= LIMITE_EMPRESTIMOS_ATIVOS) {
             throw new ConflitoException(
                     "Membro atingiu o limite de " + LIMITE_EMPRESTIMOS_ATIVOS + " empréstimos ativos");
+        }
+        if (emprestimosDoMembro.stream().anyMatch(e -> e.estaAtrasadoEm(hoje))) {
+            throw new ConflitoException("Membro possui empréstimo atrasado e não pode realizar novos empréstimos");
+        }
+        if (emprestimosDoMembro.stream().anyMatch(Emprestimo::possuiMultaPendente)) {
+            throw new ConflitoException("membro possui multa pendente");
         }
     }
 }

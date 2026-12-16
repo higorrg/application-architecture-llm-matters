@@ -105,12 +105,15 @@ class MembroResourceTest {
     }
 
     @Test
-    void regra6MembroComMultaPendenteAindaPodeEmprestar() {
+    void regra6MembroComMultaPendenteNaoPodeEmprestarAteQuitar() {
         long livroId = Dados.criarLivro("201", 5);
         long membroId = Dados.criarMembro("j@x.com");
-        long emprestimoId = Dados.inserirEmprestimoAtrasado(livroId, membroId, 2);
-        Dados.devolver(emprestimoId);
+        Dados.devolver(Dados.inserirEmprestimoAtrasado(livroId, membroId, 2));
 
+        given().contentType(ContentType.JSON).body(Map.of("livroId", livroId, "membroId", membroId))
+                .post("/emprestimos").then().statusCode(409).body("mensagem", is("membro possui multa pendente"));
+
+        given().post("/membros/" + membroId + "/pagamento-multas").then().statusCode(200);
         Dados.emprestar(livroId, membroId);
     }
 
@@ -123,8 +126,8 @@ class MembroResourceTest {
 
         String totalPago = given().post("/membros/" + membroId + "/pagamento-multas")
                 .then().statusCode(200).extract().jsonPath().get("totalPago").toString();
-        if (dinheiro(totalPago).compareTo(new BigDecimal("7.00")) != 0) {
-            throw new AssertionError("totalPago esperado 7.00, veio " + totalPago);
+        if (dinheiro(totalPago).compareTo(new BigDecimal("14.00")) != 0) {
+            throw new AssertionError("totalPago esperado 14.00, veio " + totalPago);
         }
 
         String segundo = given().post("/membros/" + membroId + "/pagamento-multas")

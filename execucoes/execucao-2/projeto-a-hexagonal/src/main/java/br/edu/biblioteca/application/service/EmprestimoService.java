@@ -42,9 +42,8 @@ public class EmprestimoService implements GerenciarEmprestimosUseCase {
                 .orElseThrow(() -> ErroDeNegocio.naoEncontrado("Membro " + membroId + " não encontrado."));
 
         LocalDate hoje = relogio.hoje();
-        PoliticaEmprestimo.validarNovoEmprestimo(emprestimos.buscarAtivosPorMembro(membroId), hoje);
-
         livro.emprestarExemplar();
+        PoliticaEmprestimo.validarNovoEmprestimo(emprestimos.buscarPorMembro(membroId), hoje);
         livros.salvar(livro);
         return emprestimos.salvar(Emprestimo.novo(livroId, membroId, hoje));
     }

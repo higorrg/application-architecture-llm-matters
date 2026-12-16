@@ -49,10 +49,10 @@ class EmprestimoTest {
     }
 
     @Test
-    void multaEhUmRealPorDiaDeAtraso() {
+    void multaEhDoisReaisPorDiaDeAtraso() {
         Emprestimo emprestimo = Emprestimo.novo(1L, 2L, HOJE);
         emprestimo.registrarDevolucao(LocalDate.of(2026, 3, 18));
-        assertEquals(0, emprestimo.getMulta().compareTo(new BigDecimal("3.00")));
+        assertEquals(0, emprestimo.getMulta().compareTo(new BigDecimal("6.00")));
         assertTrue(emprestimo.possuiMultaPendente());
     }
 
@@ -63,8 +63,15 @@ class EmprestimoTest {
 
         BigDecimal quitado = emprestimo.quitarMulta();
 
-        assertEquals(0, quitado.compareTo(new BigDecimal("2.00")));
+        assertEquals(0, quitado.compareTo(new BigDecimal("4.00")));
         assertFalse(emprestimo.possuiMultaPendente());
+    }
+
+    @Test
+    void multaTemTetoDeVinteReais() {
+        Emprestimo emprestimo = Emprestimo.novo(1L, 2L, HOJE);
+        emprestimo.registrarDevolucao(HOJE.plusDays(60));
+        assertEquals(0, emprestimo.getMulta().compareTo(new BigDecimal("20.00")));
     }
 
     @Test

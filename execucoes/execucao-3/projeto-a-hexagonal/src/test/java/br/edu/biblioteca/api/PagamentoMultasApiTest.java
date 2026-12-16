@@ -36,7 +36,7 @@ class PagamentoMultasApiTest extends AbstractIntegrationTest {
 
         double total = pagarMultas(membroId).then().statusCode(200).extract().jsonPath().getDouble("totalPago");
 
-        assertEquals(5.0, total, 0.001);
+        assertEquals(10.0, total, 0.001);
     }
 
     @Test

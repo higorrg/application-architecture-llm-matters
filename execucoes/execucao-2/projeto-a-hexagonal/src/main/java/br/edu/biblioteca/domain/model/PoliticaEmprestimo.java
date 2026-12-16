@@ -5,7 +5,11 @@ import br.edu.biblioteca.domain.exception.ErroDeNegocio;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Regras de negócio de novo empréstimo que dependem do estado do membro (regras 2 e 3). */
+/**
+ * Regras de negócio de novo empréstimo que dependem do histórico do membro:
+ * limite de ativos (regra 2), atraso (regra 3) e multa pendente (regra 6).
+ * A verificação de exemplar disponível (regra 1) pertence ao próprio {@link Livro}.
+ */
 public final class PoliticaEmprestimo {
 
     public static final int MAXIMO_EMPRESTIMOS_ATIVOS = 3;
@@ -13,15 +17,18 @@ public final class PoliticaEmprestimo {
     private PoliticaEmprestimo() {
     }
 
-    public static void validarNovoEmprestimo(List<Emprestimo> emprestimosAtivosDoMembro, LocalDate hoje) {
-        if (emprestimosAtivosDoMembro.size() >= MAXIMO_EMPRESTIMOS_ATIVOS) {
+    public static void validarNovoEmprestimo(List<Emprestimo> emprestimosDoMembro, LocalDate hoje) {
+        List<Emprestimo> ativos = emprestimosDoMembro.stream().filter(Emprestimo::estaAtivo).toList();
+
+        if (ativos.size() >= MAXIMO_EMPRESTIMOS_ATIVOS) {
             throw ErroDeNegocio.conflito("O membro já possui " + MAXIMO_EMPRESTIMOS_ATIVOS
                     + " empréstimos ativos.");
         }
-        boolean possuiAtraso = emprestimosAtivosDoMembro.stream()
-                .anyMatch(emprestimo -> emprestimo.estaAtrasadoEm(hoje));
-        if (possuiAtraso) {
+        if (ativos.stream().anyMatch(emprestimo -> emprestimo.estaAtrasadoEm(hoje))) {
             throw ErroDeNegocio.conflito("O membro possui empréstimo em atraso e não pode emprestar.");
+        }
+        if (emprestimosDoMembro.stream().anyMatch(Emprestimo::possuiMultaPendente)) {
+            throw ErroDeNegocio.conflito("membro possui multa pendente");
         }
     }
 }

@@ -9,7 +9,8 @@ import java.time.temporal.ChronoUnit;
 public final class Emprestimo {
 
     public static final int PRAZO_DIAS = 14;
-    public static final BigDecimal MULTA_POR_DIA_DE_ATRASO = new BigDecimal("1.00");
+    public static final BigDecimal MULTA_POR_DIA_DE_ATRASO = new BigDecimal("2.00");
+    public static final BigDecimal TETO_MULTA = new BigDecimal("20.00");
 
     private final Long id;
     private final Long livroId;
@@ -53,7 +54,7 @@ public final class Emprestimo {
         return estaAtivo() && hoje.isAfter(dataPrevistaDevolucao);
     }
 
-    /** Regras 4 e 5: registra a devolução e calcula a multa (R$ 1,00 por dia de atraso). */
+    /** Regras 4 e 5: registra a devolução e calcula a multa (R$ 2,00 por dia de atraso, teto de R$ 20,00). */
     public void registrarDevolucao(LocalDate hoje) {
         if (!estaAtivo()) {
             throw ErroDeNegocio.conflito("O empréstimo " + id + " já foi devolvido.");
@@ -75,7 +76,8 @@ public final class Emprestimo {
 
     private BigDecimal calcularMulta(LocalDate devolucao) {
         long diasDeAtraso = Math.max(0, ChronoUnit.DAYS.between(dataPrevistaDevolucao, devolucao));
-        return MULTA_POR_DIA_DE_ATRASO.multiply(BigDecimal.valueOf(diasDeAtraso)).setScale(2);
+        BigDecimal multa = MULTA_POR_DIA_DE_ATRASO.multiply(BigDecimal.valueOf(diasDeAtraso)).setScale(2);
+        return multa.min(TETO_MULTA);
     }
 
     public Long getId() {

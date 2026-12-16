@@ -116,13 +116,53 @@ class EmprestimoTest {
     }
 
     @Test
-    void regra6MembroComMultaPendenteAindaPodeEmprestar() {
+    void regra6MembroComMultaPendenteNaoPodeEmprestar() {
         long membro = Dados.criarMembro();
         long emprestimo = Dados.emprestar(Dados.criarLivro(1), membro);
         Dados.atrasar(emprestimo, 3);
-        given().post("/emprestimos/" + emprestimo + "/devolucao").then().statusCode(200).body("multa", is(3.0F));
+        given().post("/emprestimos/" + emprestimo + "/devolucao").then().statusCode(200).body("multa", is(6.0F));
+        long outro = Dados.criarLivro(1);
+        given().contentType(ContentType.JSON).body(corpo(outro, membro))
+                .post("/emprestimos").then().statusCode(409)
+                .body("mensagem", is("membro possui multa pendente"));
+        org.junit.jupiter.api.Assertions.assertEquals(1, Dados.disponiveis(outro));
+    }
+
+    @Test
+    void regra6PagamentoDeMultaLiberaNovoEmprestimo() {
+        long membro = Dados.criarMembro();
+        long emprestimo = Dados.emprestar(Dados.criarLivro(1), membro);
+        Dados.atrasar(emprestimo, 3);
+        given().post("/emprestimos/" + emprestimo + "/devolucao").then().statusCode(200);
+        given().post("/membros/" + membro + "/pagamento-multas").then().statusCode(200).body("totalPago", is(6.0F));
         given().contentType(ContentType.JSON).body(corpo(Dados.criarLivro(1), membro))
                 .post("/emprestimos").then().statusCode(201);
+    }
+
+    @Test
+    void ordemDasVerificacoesExemplarAntesDeMultaPendente() {
+        long livro = Dados.criarLivro(1);
+        long membro = Dados.criarMembro();
+        long emprestimo = Dados.emprestar(Dados.criarLivro(1), membro);
+        Dados.atrasar(emprestimo, 1);
+        given().post("/emprestimos/" + emprestimo + "/devolucao").then().statusCode(200);
+        Dados.emprestar(livro, Dados.criarMembro());
+        given().contentType(ContentType.JSON).body(corpo(livro, membro))
+                .post("/emprestimos").then().statusCode(409)
+                .body("mensagem", is("livro sem exemplares disponíveis"));
+    }
+
+    @Test
+    void ordemDasVerificacoesMultaPendenteAposLimiteDeTresAtivos() {
+        long membro = Dados.criarMembro();
+        Dados.emprestar(Dados.criarLivro(1), membro);
+        Dados.emprestar(Dados.criarLivro(1), membro);
+        Dados.emprestar(Dados.criarLivro(1), membro);
+        // multa pendente inserida direto no banco, pois a API bloquearia os empréstimos acima
+        Dados.inserirMultaPendente(Dados.criarLivro(1), membro, "2.00");
+        given().contentType(ContentType.JSON).body(corpo(Dados.criarLivro(1), membro))
+                .post("/emprestimos").then().statusCode(409)
+                .body("mensagem", is("membro já possui 3 empréstimos ativos"));
     }
 
     @Test
@@ -149,19 +189,35 @@ class EmprestimoTest {
     }
 
     @Test
-    void regra5DevolucaoAtrasadaCobraUmRealPorDia() {
+    void regra5DevolucaoAtrasadaCobraDoisReaisPorDia() {
         long emprestimo = Dados.emprestar(Dados.criarLivro(1), Dados.criarMembro());
         Dados.atrasar(emprestimo, 5);
         given().post("/emprestimos/" + emprestimo + "/devolucao")
-                .then().statusCode(200).body("multa", is(5.0F));
+                .then().statusCode(200).body("multa", is(10.0F));
     }
 
     @Test
-    void regra5MultaSemTetoParaAtrasoLongo() {
+    void regra5MultaAbaixoDoTetoNaoEhLimitada() {
+        long emprestimo = Dados.emprestar(Dados.criarLivro(1), Dados.criarMembro());
+        Dados.atrasar(emprestimo, 9);
+        given().post("/emprestimos/" + emprestimo + "/devolucao")
+                .then().statusCode(200).body("multa", is(18.0F));
+    }
+
+    @Test
+    void regra5MultaTetoDeVinteReaisPorEmprestimo() {
+        long emprestimo = Dados.emprestar(Dados.criarLivro(1), Dados.criarMembro());
+        Dados.atrasar(emprestimo, 10);
+        given().post("/emprestimos/" + emprestimo + "/devolucao")
+                .then().statusCode(200).body("multa", is(20.0F));
+    }
+
+    @Test
+    void regra5MultaNaoPassaDoTetoParaAtrasoLongo() {
         long emprestimo = Dados.emprestar(Dados.criarLivro(1), Dados.criarMembro());
         Dados.atrasar(emprestimo, 200);
         given().post("/emprestimos/" + emprestimo + "/devolucao")
-                .then().statusCode(200).body("multa", is(200.0F));
+                .then().statusCode(200).body("multa", is(20.0F));
     }
 
     @Test

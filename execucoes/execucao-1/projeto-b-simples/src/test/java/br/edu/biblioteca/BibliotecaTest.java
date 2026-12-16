@@ -306,23 +306,33 @@ public class BibliotecaTest {
     }
 
     @Test
-    void regra5_multaDeUmRealPorDiaDeAtraso() {
+    void regra5_multaDeDoisRealPorDiaDeAtraso() {
         long livro = criarLivro(1);
         long membro = criarMembro();
         long emp = emprestarOk(livro, membro);
         atrasar(emp, 3);
         given().post("/emprestimos/" + emp + "/devolucao").then().statusCode(200)
-                .body("multa", equalTo(3.0f));
+                .body("multa", equalTo(6.0f));
     }
 
     @Test
-    void regra5_multaNaoTemTeto() {
+    void regra5_multaTemTetoDeVinteReais() {
+        long livro = criarLivro(1);
+        long membro = criarMembro();
+        long emp = emprestarOk(livro, membro);
+        atrasar(emp, 10);
+        given().post("/emprestimos/" + emp + "/devolucao").then().statusCode(200)
+                .body("multa", equalTo(20.0f));
+    }
+
+    @Test
+    void regra5_teto_naoUltrapassadoComAtrasoLongo() {
         long livro = criarLivro(1);
         long membro = criarMembro();
         long emp = emprestarOk(livro, membro);
         atrasar(emp, 200);
         given().post("/emprestimos/" + emp + "/devolucao").then().statusCode(200)
-                .body("multa", equalTo(200.0f));
+                .body("multa", equalTo(20.0f));
     }
 
     @Test
@@ -336,13 +346,27 @@ public class BibliotecaTest {
     // ---------- Regra 6: multa pendente não bloqueia ----------
 
     @Test
-    void regra6_membroComMultaPendenteAindaPodeEmprestar() {
+    void regra6_membroComMultaPendenteNaoPodeEmprestar() {
         long membro = criarMembro();
         long livro1 = criarLivro(1);
         long livro2 = criarLivro(1);
         long emp = emprestarOk(livro1, membro);
         atrasar(emp, 2);
         devolver(emp);
+        emprestar(livro2, membro).statusCode(409)
+                .body("mensagem", equalTo("membro possui multa pendente"));
+    }
+
+    @Test
+    void regra6_pagarMultaLiberaNovoEmprestimo() {
+        long membro = criarMembro();
+        long livro1 = criarLivro(1);
+        long livro2 = criarLivro(1);
+        long emp = emprestarOk(livro1, membro);
+        atrasar(emp, 2);
+        devolver(emp);
+        emprestar(livro2, membro).statusCode(409);
+        given().post("/membros/" + membro + "/pagamento-multas").then().statusCode(200);
         emprestar(livro2, membro).statusCode(201);
     }
 
@@ -361,7 +385,7 @@ public class BibliotecaTest {
         devolver(e2);
 
         given().post("/membros/" + membro + "/pagamento-multas").then().statusCode(200)
-                .body("totalPago", equalTo(7.0f));
+                .body("totalPago", equalTo(14.0f));
         given().post("/membros/" + membro + "/pagamento-multas").then().statusCode(200)
                 .body("totalPago", equalTo(0.0f));
     }

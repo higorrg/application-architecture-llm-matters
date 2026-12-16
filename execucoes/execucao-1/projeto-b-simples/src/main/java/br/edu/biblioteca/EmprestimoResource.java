@@ -50,6 +50,9 @@ public class EmprestimoResource {
         e.membroId = membro.id;
         e.dataEmprestimo = hoje;
         e.dataPrevistaDevolucao = hoje.plusDays(14);
+        if (Emprestimo.count("membroId = ?1 and multa > 0 and multaPaga = false", membro.id) > 0) {
+            throw new ErroNegocio(409, "membro possui multa pendente");
+        }
         e.persist();
         livro.exemplaresDisponiveis--;
         return Response.status(201).entity(e).build();
@@ -74,9 +77,8 @@ public class EmprestimoResource {
         LocalDate hoje = LocalDate.now();
         e.dataDevolucao = hoje;
         long diasAtraso = ChronoUnit.DAYS.between(e.dataPrevistaDevolucao, hoje);
-        e.multa = diasAtraso > 0
-                ? new BigDecimal("1.00").multiply(BigDecimal.valueOf(diasAtraso))
-                : BigDecimal.ZERO.setScale(2);
+        BigDecimal multa = new BigDecimal("2.00").multiply(BigDecimal.valueOf(Math.max(diasAtraso, 0)));
+        e.multa = multa.min(new BigDecimal("20.00")).setScale(2);
         Livro livro = Livro.findById(e.livroId);
         livro.exemplaresDisponiveis++;
         return e;

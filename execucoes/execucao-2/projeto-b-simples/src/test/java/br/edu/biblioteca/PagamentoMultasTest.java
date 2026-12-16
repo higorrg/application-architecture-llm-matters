@@ -26,7 +26,7 @@ class PagamentoMultasTest {
         given().post("/emprestimos/" + e2 + "/devolucao").then().statusCode(200);
 
         given().post("/membros/" + membro + "/pagamento-multas")
-                .then().statusCode(200).body("totalPago", is(6.0F));
+                .then().statusCode(200).body("totalPago", is(12.0F));
         // nada mais pendente: um segundo pagamento não cobra nada
         given().post("/membros/" + membro + "/pagamento-multas")
                 .then().statusCode(200).body("totalPago", is(0.0F));
@@ -43,7 +43,7 @@ class PagamentoMultasTest {
         given().post("/membros/" + membro + "/pagamento-multas")
                 .then().statusCode(200).body("totalPago", is(0.0F));
         given().post("/membros/" + outro + "/pagamento-multas")
-                .then().statusCode(200).body("totalPago", is(7.0F));
+                .then().statusCode(200).body("totalPago", is(14.0F));
     }
 
     @Test

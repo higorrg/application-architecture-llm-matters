@@ -53,13 +53,14 @@ class DominioTest {
     }
 
     @Test
-    void multaDeUmRealPorDiaDeAtraso() {
+    void multaDeDoisReaisPorDiaDeAtrasoComTetoDeVinte() {
         Emprestimo emprestimo = Emprestimo.abrir(1L, 1L, HOJE);
 
         Emprestimo devolvido = emprestimo.devolver(HOJE.plusDays(17));
 
-        assertEquals(0, new BigDecimal("3.00").compareTo(devolvido.getMulta()));
-        assertEquals(0, new BigDecimal("3.00").compareTo(devolvido.valorMultaPendente()));
+        assertEquals(0, new BigDecimal("6.00").compareTo(devolvido.getMulta()));
+        assertEquals(0, new BigDecimal("20.00").compareTo(Emprestimo.abrir(1L, 1L, HOJE).devolver(HOJE.plusDays(60)).getMulta()));
+        assertEquals(0, new BigDecimal("6.00").compareTo(devolvido.valorMultaPendente()));
     }
 
     @Test

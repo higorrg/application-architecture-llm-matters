@@ -45,10 +45,11 @@ public class ServicoEmprestimo implements GerenciarEmprestimos {
         membros.buscarPorId(membroId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Membro " + membroId + " não encontrado"));
 
+        Livro livroEmprestado = livro.emprestarExemplar();
         LocalDate hoje = relogio.hoje();
         PoliticaEmprestimo.verificarElegibilidade(emprestimos.listarPorMembro(membroId), hoje);
 
-        livros.salvar(livro.emprestarExemplar());
+        livros.salvar(livroEmprestado);
         return emprestimos.salvar(Emprestimo.abrir(livroId, membroId, hoje));
     }
 

@@ -98,21 +98,21 @@ class EmprestimoApiTest extends ApiTeste {
         assertEquals(2, exemplaresDisponiveis(livroId));
     }
 
-    /** Regra 5: R$ 1,00 por dia de atraso, sem teto; no prazo a multa é zero. */
+    /** Regra 5: R$ 2,00 por dia de atraso, com teto de R$ 20,00; no prazo a multa é zero. */
     @Test
-    void regra5_devolucaoAtrasadaCobraUmRealPorDia() {
+    void regra5_devolucaoAtrasadaCobraDoisReaisPorDia() {
         Long emprestimoId = emprestarComSucesso(criarLivro(1), criarMembro());
         relogio.avancarDias(17);
 
-        assertValor(devolver(emprestimoId).then().statusCode(200).extract().jsonPath().get("multa"), "3.00");
+        assertValor(devolver(emprestimoId).then().statusCode(200).extract().jsonPath().get("multa"), "6.00");
     }
 
     @Test
-    void regra5_devolucaoSemTetoParaAMulta() {
+    void regra5_multaRespeitaTetoDeVinteReais() {
         Long emprestimoId = emprestarComSucesso(criarLivro(1), criarMembro());
         relogio.avancarDias(14 + 40);
 
-        assertValor(devolver(emprestimoId).then().statusCode(200).extract().jsonPath().get("multa"), "40.00");
+        assertValor(devolver(emprestimoId).then().statusCode(200).extract().jsonPath().get("multa"), "20.00");
     }
 
     @Test
@@ -123,13 +123,26 @@ class EmprestimoApiTest extends ApiTeste {
         assertValor(devolver(emprestimoId).then().statusCode(200).extract().jsonPath().get("multa"), "0.00");
     }
 
-    /** Regra 6: multa pendente não impede novo empréstimo. */
+    /** Regra 6: membro com multa pendente não pode emprestar, até pagar. */
     @Test
-    void regra6_multaPendenteNaoImpedeNovoEmprestimo() {
+    void regra6_membroComMultaPendenteRecebe409AoEmprestar() {
         Long membroId = criarMembro();
         Long emprestimoId = emprestarComSucesso(criarLivro(1), membroId);
         relogio.avancarDias(16);
         devolver(emprestimoId).then().statusCode(200);
+
+        emprestar(criarLivro(1), membroId)
+                .then().statusCode(409)
+                .body("mensagem", is("membro possui multa pendente"));
+    }
+
+    @Test
+    void regra6_aposPagamentoDaMultaMembroVoltaAEmprestar() {
+        Long membroId = criarMembro();
+        Long emprestimoId = emprestarComSucesso(criarLivro(1), membroId);
+        relogio.avancarDias(16);
+        devolver(emprestimoId).then().statusCode(200);
+        pagarMultas(membroId).then().statusCode(200);
 
         emprestar(criarLivro(1), membroId).then().statusCode(201);
     }
@@ -139,16 +152,14 @@ class EmprestimoApiTest extends ApiTeste {
     void regra7_pagamentoQuitaTodasAsMultasPendentes() {
         Long membroId = criarMembro();
         Long primeiro = emprestarComSucesso(criarLivro(1), membroId);
+        Long segundo = emprestarComSucesso(criarLivro(1), membroId);
         relogio.avancarDias(16);
         devolver(primeiro).then().statusCode(200);
-
-        Long segundo = emprestarComSucesso(criarLivro(1), membroId);
-        relogio.avancarDias(17);
         devolver(segundo).then().statusCode(200);
 
         Response pagamento = pagarMultas(membroId);
         pagamento.then().statusCode(200);
-        assertValor(pagamento.jsonPath().get("totalPago"), "5.00");
+        assertValor(pagamento.jsonPath().get("totalPago"), "8.00");
     }
 
     @Test

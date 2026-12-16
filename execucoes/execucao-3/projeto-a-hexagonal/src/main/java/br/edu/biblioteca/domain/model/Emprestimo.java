@@ -13,7 +13,8 @@ public final class Emprestimo {
 
     public static final int PRAZO_DIAS = 14;
     public static final int LIMITE_ATIVOS_POR_MEMBRO = 3;
-    public static final BigDecimal MULTA_POR_DIA_ATRASO = new BigDecimal("1.00");
+    public static final BigDecimal MULTA_POR_DIA_ATRASO = new BigDecimal("2.00");
+    public static final BigDecimal TETO_MULTA = new BigDecimal("20.00");
 
     private final Long id;
     private final Long livroId;
@@ -72,7 +73,7 @@ public final class Emprestimo {
         if (diasDeAtraso <= 0) {
             return BigDecimal.ZERO.setScale(2);
         }
-        return MULTA_POR_DIA_ATRASO.multiply(BigDecimal.valueOf(diasDeAtraso));
+        return MULTA_POR_DIA_ATRASO.multiply(BigDecimal.valueOf(diasDeAtraso)).min(TETO_MULTA);
     }
 
     public boolean temMultaPendente() {

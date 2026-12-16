@@ -51,6 +51,20 @@ class Dados {
         });
     }
 
+    /** Insere direto no banco um empréstimo já devolvido com multa pendente. */
+    static void inserirMultaPendente(long livroId, long membroId, String multa) {
+        QuarkusTransaction.requiringNew().run(() -> {
+            Emprestimo e = new Emprestimo();
+            e.livroId = livroId;
+            e.membroId = membroId;
+            e.dataEmprestimo = LocalDate.now().minusDays(20);
+            e.dataPrevistaDevolucao = LocalDate.now().minusDays(6);
+            e.dataDevolucao = LocalDate.now();
+            e.multa = new java.math.BigDecimal(multa);
+            e.persist();
+        });
+    }
+
     static void limpar() {
         QuarkusTransaction.requiringNew().run(() -> {
             Emprestimo.deleteAll();

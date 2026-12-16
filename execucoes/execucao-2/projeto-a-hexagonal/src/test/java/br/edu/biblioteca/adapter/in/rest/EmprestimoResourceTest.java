@@ -109,6 +109,7 @@ class EmprestimoResourceTest extends TesteDeIntegracao {
         Long atrasado = emprestar(criarLivro("978-R3E", 1), membroId);
         relogio.definir(LocalDate.now().plusDays(20));
         devolverResposta(atrasado).then().statusCode(200);
+        pagarMultasResposta(membroId).then().statusCode(200);
 
         emprestarResposta(criarLivro("978-R3F", 1), membroId).then().statusCode(201);
     }
@@ -137,30 +138,30 @@ class EmprestimoResourceTest extends TesteDeIntegracao {
     }
 
     @Test
-    void regra5DevolucaoAtrasadaCobraUmRealPorDiaDeAtraso() {
+    void regra5DevolucaoAtrasadaCobraDoisReaisPorDiaDeAtraso() {
         Long emprestimoId = emprestar(criarLivro("978-R5B", 1), criarMembro("r5b@teste.com"));
         relogio.definir(LocalDate.now().plusDays(17));
 
         BigDecimal multa = multaDe(devolverResposta(emprestimoId).then().statusCode(200).extract().response());
-        assertEquals(0, multa.compareTo(new BigDecimal("3.00")));
+        assertEquals(0, multa.compareTo(new BigDecimal("6.00")));
     }
 
     @Test
-    void regra5MultaNaoTemTeto() {
+    void regra5MultaTemTetoDeVinteReais() {
         Long emprestimoId = emprestar(criarLivro("978-R5C", 1), criarMembro("r5c@teste.com"));
         relogio.definir(LocalDate.now().plusDays(14 + 120));
 
         BigDecimal multa = multaDe(devolverResposta(emprestimoId).then().statusCode(200).extract().response());
-        assertEquals(0, multa.compareTo(new BigDecimal("120.00")));
+        assertEquals(0, multa.compareTo(new BigDecimal("20.00")));
     }
 
     @Test
-    void regra5UmDiaDeAtrasoGeraUmReal() {
+    void regra5UmDiaDeAtrasoGeraDoisReais() {
         Long emprestimoId = emprestar(criarLivro("978-R5D", 1), criarMembro("r5d@teste.com"));
         relogio.definir(LocalDate.now().plusDays(15));
 
         BigDecimal multa = multaDe(devolverResposta(emprestimoId).then().statusCode(200).extract().response());
-        assertEquals(0, multa.compareTo(new BigDecimal("1.00")));
+        assertEquals(0, multa.compareTo(new BigDecimal("2.00")));
     }
 
     @Test

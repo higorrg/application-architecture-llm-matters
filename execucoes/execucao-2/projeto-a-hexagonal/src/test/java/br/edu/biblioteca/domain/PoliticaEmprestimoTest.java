@@ -40,6 +40,24 @@ class PoliticaEmprestimoTest {
     }
 
     @Test
+    void regra6BloqueiaMembroComMultaPendente() {
+        Emprestimo devolvido = Emprestimo.novo(1L, 9L, HOJE);
+        devolvido.registrarDevolucao(HOJE.plusDays(20));
+        ErroDeNegocio erro = assertThrows(ErroDeNegocio.class,
+                () -> PoliticaEmprestimo.validarNovoEmprestimo(List.of(devolvido), HOJE.plusDays(20)));
+        assertEquals(ErroDeNegocio.Categoria.CONFLITO, erro.getCategoria());
+        assertEquals("membro possui multa pendente", erro.getMessage());
+    }
+
+    @Test
+    void regra6LiberaMembroDepoisDoPagamento() {
+        Emprestimo devolvido = Emprestimo.novo(1L, 9L, HOJE);
+        devolvido.registrarDevolucao(HOJE.plusDays(20));
+        devolvido.quitarMulta();
+        assertDoesNotThrow(() -> PoliticaEmprestimo.validarNovoEmprestimo(List.of(devolvido), HOJE.plusDays(20)));
+    }
+
+    @Test
     void regra3NaoBloqueiaComEmprestimoAindaNoPrazo() {
         List<Emprestimo> ativos = List.of(Emprestimo.novo(1L, 9L, HOJE));
         assertDoesNotThrow(() -> PoliticaEmprestimo.validarNovoEmprestimo(ativos, HOJE));

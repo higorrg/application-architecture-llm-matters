@@ -117,10 +117,11 @@ class EmprestimoResourceTest {
     }
 
     @Test
-    void regra3DevolucaoAtrasadaNaoBloqueiaMaisNovosEmprestimos() {
+    void regra3DevolucaoAtrasadaNaoBloqueiaMaisNovosEmprestimosAposPagarMulta() {
         long livroId = Dados.criarLivro("333", 3);
         long membroId = Dados.criarMembro("m9@x.com");
         Dados.devolver(Dados.inserirEmprestimoAtrasado(livroId, membroId, 2));
+        given().post("/membros/" + membroId + "/pagamento-multas").then().statusCode(200);
 
         given().contentType(ContentType.JSON).body(corpo(livroId, membroId))
                 .post("/emprestimos").then().statusCode(201);
@@ -149,15 +150,40 @@ class EmprestimoResourceTest {
     }
 
     @Test
-    void regra5DevolucaoAtrasadaCobraUmRealPorDia() {
+    void regra5DevolucaoAtrasadaCobraDoisRealPorDia() {
         long livroId = Dados.criarLivro("342", 1);
         long emprestimoId = Dados.inserirEmprestimoAtrasado(livroId, Dados.criarMembro("n3@x.com"), 5);
 
         Object multa = given().post("/emprestimos/" + emprestimoId + "/devolucao")
                 .then().statusCode(200).extract().jsonPath().get("multa");
-        if (new BigDecimal(String.valueOf(multa)).compareTo(new BigDecimal("5.00")) != 0) {
-            throw new AssertionError("multa esperada 5.00, veio " + multa);
+        if (new BigDecimal(String.valueOf(multa)).compareTo(new BigDecimal("10.00")) != 0) {
+            throw new AssertionError("multa esperada 10.00, veio " + multa);
         }
+    }
+
+    @Test
+    void regra5MultaTemetoDeVinteReais() {
+        long livroId = Dados.criarLivro("345", 1);
+        long emprestimoId = Dados.inserirEmprestimoAtrasado(livroId, Dados.criarMembro("n6@x.com"), 15);
+
+        Object multa = given().post("/emprestimos/" + emprestimoId + "/devolucao")
+                .then().statusCode(200).extract().jsonPath().get("multa");
+        if (new BigDecimal(String.valueOf(multa)).compareTo(new BigDecimal("20.00")) != 0) {
+            throw new AssertionError("multa esperada 20.00, veio " + multa);
+        }
+    }
+
+    @Test
+    void ordemDeVerificacoesRegra1AntesDaRegra6() {
+        long livroId = Dados.criarLivro("346", 1);
+        long membroId = Dados.criarMembro("n7@x.com");
+        Dados.devolver(Dados.inserirEmprestimoAtrasado(livroId, membroId, 1));
+        Dados.emprestar(Dados.criarLivro("347", 1), Dados.criarMembro("n8@x.com"));
+        long outroLivro = Dados.criarLivro("348", 1);
+        Dados.emprestar(outroLivro, Dados.criarMembro("n9@x.com"));
+
+        given().contentType(ContentType.JSON).body(corpo(outroLivro, membroId))
+                .post("/emprestimos").then().statusCode(409).body("mensagem", is("nao ha exemplares disponiveis"));
     }
 
     @Test
